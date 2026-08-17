@@ -44,7 +44,6 @@ async def upload_resume(
         # Parse the skills string as a JSON array
         skills_list = json.loads(skills)
         soft_skills_list = json.loads(softSkills)
-        # major_list = json.loads(major)
     except json.JSONDecodeError:
         return JSONResponse(
             status_code=400,
@@ -75,8 +74,8 @@ async def upload_resume(
 
             # Convert extracted SKILLS into a format suitable for processing
             df_resume = pd.DataFrame({
-                "SKILLS": [", ".join(info["SKILLS"])], # Combine skills into a single comma-separated string
-                "SoftSkills": [", ".join(info["SoftSkills"])]  ,
+                "SKILLS": [", ".join(info["SKILLS"])],
+                "SoftSkills": [", ".join(info["SoftSkills"])],
                 "major": [", ".join(info["Major"])]
             })
 
@@ -87,59 +86,77 @@ async def upload_resume(
                 "degree": degree,
                 "major": major,
                 "experience": experience,
-                "skills": ", ".join(skills_list)  # Convert list of skills to comma-separated string
+                "skills": ", ".join(skills_list) if skills_list else ""
             })
 
-            soft_skill_score_result = get_soft_skills_score(df_resume,{
-                "softSkills": ", ".join(soft_skills_list)  # Convert list of skills to comma-separated string
+            soft_skill_score_result = get_soft_skills_score(df_resume, {
+                "softSkills": ", ".join(soft_skills_list) if soft_skills_list else ""
             })
-            print("skillsssssssssssss",skills_list)
-            print("majorrrrrrrrrrrrrrr",[major]   )
 
-            major_score_result = get_education_score(df_resume,{
-                "education_major": ", ".join([major])  # Convert list of skills to comma-separated string
+            major_score_result = get_education_score(df_resume, {
+                "education_major": ", ".join([major]) if major else ""
             })
+
             # Calculate degree score
             degree_score_result = calculate_degree_score(info["Degree"], degree)
 
             # Calculate experience score
             exp_score_result = info["Exp_Score"]
 
+            # -------- SAFE CONVERSION OF ALL SCORES TO FLOAT --------
+            def safe_float(val):
+                """Safely convert numpy array or number to float."""
+                if isinstance(val, ndarray):
+                    return float(val.flatten()[0]) if val.size > 0 else 0.0
+                try:
+                    return float(val)
+                except (TypeError, ValueError):
+                    return 0.0
 
-            # Print debugging information
-            print("Soft skill score=",soft_skill_score_result)
-            print("Information: ", info)
-            print("Skill score: ", skills_score_result)
-            print("Degree score: ", exp_score_result)
-            print("Experience score: ", exp_score_result)
-            print("Education score: ", major_score_result)
+            skills_score_val = safe_float(skills_score_result)
+            soft_skill_score_val = safe_float(soft_skill_score_result)
+            degree_score_val = safe_float(degree_score_result)
+            major_score_val = safe_float(major_score_result)
+            score_val = safe_float(score)
+            exp_score_val = safe_float(exp_score_result)
 
-            skills_score_result =  float(skills_score_result)*0.8+ float(soft_skill_score_result)*0.2
-            final_score = float(skills_score_result)*0.25+ float(soft_skill_score_result)*0.1+ float(degree_score_result)*0.1 + float(major_score_result)*0.1+ float(score)*0.3+ float(exp_score_result)*0.15
+            # Combined skills score (hard skills 80% + soft skills 20%)
+            combined_skills_score = skills_score_val * 0.8 + soft_skill_score_val * 0.2
+
+            # Final weighted score
+            final_score = (
+                combined_skills_score * 0.25 +
+                degree_score_val * 0.10 +
+                major_score_val * 0.10 +
+                score_val * 0.30 +
+                exp_score_val * 0.15 +
+                soft_skill_score_val * 0.10
+            )
+
+            # Print debugging info
+            print(f"\n--- Scores for {file.filename} ---")
+            print(f"Skills score: {skills_score_val:.3f}")
+            print(f"Soft skill score: {soft_skill_score_val:.3f}")
+            print(f"Degree score: {degree_score_val:.3f}")
+            print(f"Education score: {major_score_val:.3f}")
+            print(f"Cosine similarity: {score_val:.3f}")
+            print(f"Experience score: {exp_score_val:.3f}")
+            print(f"FINAL SCORE: {final_score:.3f}")
+            print(f"Extracted info: {info}")
+
             # Add results for this file
             results[file.filename] = {
-                "cosine_similarity_score": float(score),
-                "skills_score": (
-                    skills_score_result.tolist() if isinstance(skills_score_result, ndarray)
-                    else float(skills_score_result) if isinstance(skills_score_result, (float, int))
-                    else skills_score_result
-                ),
-                "degree_score": (
-                    degree_score_result.tolist() if isinstance(degree_score_result, ndarray)
-                    else float(degree_score_result) if isinstance(degree_score_result, (float, int))
-                    else degree_score_result
-                ),
-                "education_score":(
-                    major_score_result.tolist() if isinstance(major_score_result, ndarray)
-                    else float(major_score_result) if isinstance(major_score_result, (float, int))
-                    else major_score_result
-                ),
-                "exp_score":exp_score_result,
-                "info":info,
-                "final_score":final_score,
+                "cosine_similarity_score": round(score_val, 4),
+                "skills_score": round(combined_skills_score, 4),
+                "degree_score": round(degree_score_val, 4),
+                "education_score": round(major_score_val, 4),
+                "exp_score": round(exp_score_val, 4),
+                "info": info,
+                "final_score": round(final_score, 4),
             }
 
         except Exception as e:
+            print(f"Error processing {file.filename}: {str(e)}")
             results[file.filename] = {"error": str(e)}
 
     # Prepare the response data
@@ -153,5 +170,4 @@ async def upload_resume(
         "results": results,
     }
 
-    # Return JSON response
     return JSONResponse(content=response_data)

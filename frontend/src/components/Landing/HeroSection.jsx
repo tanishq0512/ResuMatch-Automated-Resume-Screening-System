@@ -31,7 +31,7 @@ const HeroSection = () => {
 
             {/* CTA Button */}
             <div className="pt-2 sm:pt-4">
-              <Link to='/screen'>
+            <Link to='/based-on-job-description'>
                 <button className="px-6 py-3 sm:px-8 sm:py-4 text-sm sm:text-base text-white 
                   border border-white hover:bg-white/20 transition-colors duration-300 
                   rounded-md shadow-lg hover:shadow-xl">

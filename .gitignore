@@ -1,0 +1,29 @@
+# Python
+server/env/
+server/__pycache__/
+server/**/__pycache__/
+server/*.pyc
+server/uploads/
+**/env/
+**/__pycache__/
+*.pyc
+
+# Node.js
+frontend/node_modules/
+frontend/dist/
+**/node_modules/
+
+# Environment
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
